@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<!-- Nothing is loaded from anywhere else, and the page may not send anything anywhere (connect-src 'none'). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; img-src 'self' data:">
+<title>Both: click-through demo</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="clickbanner" role="note">Click-through demo: nothing here is private or sent anywhere. The real version keeps your yeses private.</div>
+  <div class="testbar" role="region" aria-label="Demo controls">
+    <strong>TEST PEOPLE ONLY</strong>
+    <label class="viewing" id="viewing" hidden>Viewing as
+      <select id="viewer" aria-label="Viewing as"></select>
+    </label>
+    <span class="demo-skip" id="demo-skip" hidden title="Moves the demo's clock to the next reveal">
+      <button type="button" class="reset" id="skip-reveal">Skip to the reveal</button>
+      <button type="button" class="reset" id="round-now" hidden>Run a round now</button>
+    </span>
+    <button type="button" class="reset" id="reset" hidden>Start over</button>
+  </div>
+  <main class="phone" id="app" aria-live="polite"></main>
+  <script src="demo-api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
