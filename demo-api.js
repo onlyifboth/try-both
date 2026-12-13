@@ -1,4 +1,6 @@
 // Both: CLICK-THROUGH DEMO. Made-up answers, all in this browser: no blockchain, no referee, no server.
+// A friend plays ONE test person (chosen on the welcome screen; "Start over" to choose again). The other four are
+// made up: their yeses are kept here but never answered to the page, except what a reveal shows (shared lanes only).
 // The page script (app.js) asks for /api/... as it would ask the real server; this file answers instead, from a record
 // kept in this browser's storage (localStorage). Nothing is ever sent anywhere: this file makes no network requests,
 // and the page's own rules (index.html, connect-src 'none') forbid them anyway. Test people only; everything is made up.
@@ -28,11 +30,11 @@
   }
   function fresh() {
     const start = easternMidnight(Date.now());
-    return { v: 1, start, now: start + 10 * 3600, swaps: {}, yeses: [], round: 0, answers: {}, shared: {} };
+    return { v: 2, player: null, start, now: start + 10 * 3600, swaps: {}, yeses: [], round: 0, answers: {}, shared: {} };
   }
   let st;
   try { st = JSON.parse(localStorage.getItem(KEY)); } catch { st = null; }
-  if (!st || st.v !== 1) st = fresh();
+  if (!st || st.v !== 2) st = fresh();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* fine without it */ } };
 
   const cutoff = () => st.start + (DAYS - 1) * DAY + 20 * 3600 + 45 * 60;              // yeses close 8:45 PM on the last day
@@ -131,9 +133,16 @@
   function answer(path, method, body) {
     const u = new URL(path, 'https://demo.invalid/');   // only to read the path and its ?parts; never fetched
     const v = u.searchParams.get('as'), p = u.pathname;
-    if (p === '/api/status') return { phase: 'ready', people: PEOPLE, event: event(), referee: referee(), network: 'click-through', canSkip: true, canReset: true };
+    if (p === '/api/status') return { phase: 'ready', people: PEOPLE, player: st.player, event: event(), referee: referee(), network: 'click-through', canSkip: true, canReset: true };
     if (p === '/api/reset' && method === 'POST') { st = fresh(); save(); return { ok: true }; }
-    if (!ids.includes(v)) return { error: 'who', message: 'Choose a test person first.' };
+    if (p === '/api/play' && method === 'POST') {   // who the friend plays, once per game
+      if (!ids.includes(body.who)) return { error: 'who', message: 'Choose one of the test people.' };
+      if (st.player && st.player !== body.who) return { error: 'playing', message: 'You are already playing someone. "Start over" to choose again.' };
+      st.player = body.who; save(); return { ok: true, player: st.player };
+    }
+    // Only the friend's own person is ever answered for: the made-up people's views (and their yeses) stay hidden.
+    if (!st.player) return { error: 'who', message: 'Choose who you are first.' };
+    if (v !== st.player) return { error: 'not-you', message: 'In this demo you play one person only.' };
     if (p === '/api/me') return me(v);
     if (p === '/api/swap' && method === 'POST') return swap(v, body.with, !!body.fresh);
     if (p === '/api/yes' && method === 'POST') return yes(v, body.to, body.lanes);

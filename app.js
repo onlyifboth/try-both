@@ -203,12 +203,13 @@ function waiting(text) {
 
 function welcomeScreen() {
   let chosen = viewer || people[0].id;
+  const playing = !!viewer;   // click-through demo: you play one person; "Start over" to choose again
   const draw = () => {
     app.innerHTML = `
       <div class="top">${brand()}<span class="step">Step 1 of 2</span></div>
       <div class="stack">
-        <h1 class="xl">Choose a test account.</h1>
-        <p class="lede">In the real app you'd prove you're one real person over 18 with your passport. This demo skips that: pick one of five made-up test people.</p>
+        <h1 class="xl">${playing ? `You're playing as ${esc(personById(viewer).name)}.` : 'Choose who you are.'}</h1>
+        <p class="lede">${playing ? 'To play someone else, press "Start over" at the top.' : "In the real app you'd prove you're one real person over 18 with your passport. This demo skips that: pick one of five made-up test people. The other four are made up too: like in the real app, you only learn about their yeses at a reveal."}</p>
       </div>
       <section class="card">
         <h2 class="label">What this demo keeps</h2>
@@ -218,15 +219,15 @@ function welcomeScreen() {
         <div class="row">${check}<div><b>Revealed at midnight</b><small>Matches show after the next reveal (9 PM on the last night).</small></div></div>
         <div class="row">${check}<div><b>Only a two-way yes in the same lane is revealed</b><small>You both see just the lanes you both picked.</small></div></div>
       </section>
-      <div class="choices" role="group" aria-label="Test accounts">
+      ${playing ? '' : `<div class="choices" role="group" aria-label="Test people">
         ${people.map((p) => `
           <button type="button" class="choice" data-id="${p.id}" aria-pressed="${p.id === chosen}">
             ${avatar(p, 36)}<span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></span>
           </button>`).join('')}
-      </div>
+      </div>`}
       <div class="grow"></div>
       <div class="btns">
-        <button type="button" class="btn" id="continue">Continue as ${esc(personById(chosen).name)}</button>
+        <button type="button" class="btn" id="continue">${playing ? 'Continue' : `Play as ${esc(personById(chosen).name)}`}</button>
         <p class="fine">Test accounts only. Never use real wallets or keys.</p>
       </div>
       <section class="card how" aria-labelledby="how-title">
@@ -238,7 +239,13 @@ function welcomeScreen() {
         <p>One honest caveat: in today's test version, all three referees run on one laptop. The next step is putting them in the hands of three independent operators, so nobody has to be trusted on their own.</p>
       </section>`;
     app.querySelectorAll('.choice').forEach((b) => b.addEventListener('click', () => { chosen = b.dataset.id; draw(); }));
-    app.querySelector('#continue').addEventListener('click', () => { setViewer(chosen); go('#/profile'); });
+    app.querySelector('#continue').addEventListener('click', async () => {
+      if (!playing) {
+        const res = await api('/api/play', { method: 'POST', body: JSON.stringify({ who: chosen }) });
+        if (res.error) { flash = { kind: 'bad', text: res.message }; return boot(); }
+      }
+      setViewer(chosen); go('#/profile');
+    });
   };
   draw();
 }
@@ -620,7 +627,7 @@ function problem(text) {
 
 function setViewer(id) {
   viewer = id; me = null; remember('both.viewer', id);
-  viewerSelect.value = id; viewingLabel.hidden = false;
+  viewerSelect.value = id; viewingLabel.hidden = true;   // click-through demo: no switching people
 }
 
 // ---------- private notes: edit in place (this browser only) ----------
@@ -790,9 +797,9 @@ document.getElementById('round-now').addEventListener('click', roundNow);
 document.getElementById('skip-reveal').addEventListener('click', () => demoSkipTo('reveal'));
 
 resetBtn.addEventListener('click', async () => {
-  if (!confirm('Start over? This forgets every swap, yes and match in this browser.')) return;
+  if (!confirm('Start over? This forgets every swap, yes and match in this browser, and you choose who you are again.')) return;
   await api('/api/reset', { method: 'POST' });
-  me = null;
+  me = null; lastSwap = null;
   boot();
 });
 
@@ -831,8 +838,8 @@ async function boot() {
   resetBtn.hidden = !s.canReset;     // the testnet and the rehearsal: no "Reset demo" (it would set everything up again)
   demoSkip.hidden = !s.canSkip;      // the testnet keeps real time: no skip buttons
   testnetPage = s.network === 'testnet';
-  const saved = recall('both.viewer');
-  if (saved && personById(saved)) setViewer(saved);
+  if (s.player && personById(s.player)) setViewer(s.player);   // click-through demo: the person you chose
+  else { viewer = null; forget('both.viewer'); }
   me = null;
   render();
 }
